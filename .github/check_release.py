@@ -9,6 +9,7 @@ import time
 from contextlib import chdir
 from pathlib import Path
 from urllib.request import urlopen
+from zipfile import ZipFile
 
 archive = Path("ReelDrop-Mac-Windows.zip").resolve()
 if (
@@ -20,7 +21,8 @@ if (
 with tempfile.TemporaryDirectory(prefix="ReelDrop 测试 ") as temp:
     root = Path(temp) / "ReelDrop"
     if os.name == "nt":
-        subprocess.run(["tar", "-xf", archive, "-C", temp], check=True)
+        with ZipFile(archive) as bundle:
+            bundle.extractall(temp)
         launcher = [r".\ReelDrop.cmd"]
         python = root / ".venv/Scripts/python.exe"
     else:
