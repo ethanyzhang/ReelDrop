@@ -1,0 +1,77 @@
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Package the tagged files
+        run: |
+          git archive --format=zip --prefix=ReelDrop/ -o ReelDrop-Mac-Windows.zip HEAD -- \
+            ReelDrop.command ReelDrop.cmd app.py index.html requirements.txt README.md test_app.py
+          sha256sum ReelDrop-Mac-Windows.zip > SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bundle
+          path: |
+            ReelDrop-Mac-Windows.zip
+            SHA256SUMS
+          if-no-files-found: error
+
+  test:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bundle
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - name: Test the archive and native launcher
+        run: uv run --no-project --python 3.13 .github/check_release.py
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bundle
+      - name: Publish the tested archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" ReelDrop-Mac-Windows.zip SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "ReelDrop $GITHUB_REF_NAME" \
+            --notes-file - <<'NOTES'
+          Download **ReelDrop-Mac-Windows.zip** below and extract the entire folder.
+          Install [uv](https://docs.astral.sh/uv/getting-started/installation/) once.
+
+          - Windows: run `winget install --id astral-sh.uv -e` in PowerShell to install uv, then double-click `ReelDrop.cmd`.
+          - macOS: double-click `ReelDrop.command`.
+
+          The first launch installs the dependencies. Keep the terminal open, paste a public Instagram video post link (`/p/`), and click **下载 MP4**. Use **退出服务** to stop. Only save content you have permission to download.
+          NOTES

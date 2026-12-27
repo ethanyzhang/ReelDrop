@@ -39,13 +39,9 @@ def shortcode(url):
 
 
 def ffmpeg():
-    link = ROOT / ".venv/media/ffmpeg"
-    target = Path(imageio_ffmpeg.get_ffmpeg_exe()).resolve()
-    link.parent.mkdir(exist_ok=True)
-    if link.resolve() != target:
-        link.unlink(missing_ok=True)
-        link.symlink_to(target)
-    return link
+    # yt-dlp accepts a full executable path, including versioned Windows .exe names.
+    binary = imageio_ffmpeg.get_ffmpeg_exe()
+    return Path(shutil.which(binary) or binary).resolve()
 
 
 def run(args, folder, timeout):
@@ -139,7 +135,7 @@ def download(code, folder):
             "--playlist-items",
             "1",
             "--ffmpeg-location",
-            str(ffmpeg().parent),
+            str(ffmpeg()),
             "-f",
             "bv[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/b/bv",
             "--merge-output-format",
@@ -215,7 +211,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, "ReelDrop")
         if self.path != "/":
             return self.send(404, "")
-        self.send(200, (ROOT / "index.html").read_text(), "text/html; charset=utf-8")
+        html = (ROOT / "index.html").read_text(encoding="utf-8")
+        self.send(200, html, "text/html; charset=utf-8")
 
     def do_POST(self):
         if (
@@ -261,8 +258,9 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     action = sys.argv[1] if len(sys.argv) > 1 else "start"
     if action not in ("start", "status", "stop"):
-        raise SystemExit("用法：./ReelDrop.command [start|status|stop]")
-    conn = http.client.HTTPConnection(HOST, timeout=2)
+        launcher = r".\ReelDrop.cmd" if os.name == "nt" else "./ReelDrop.command"
+        raise SystemExit(f"用法：{launcher} [start|status|stop]")
+    conn = http.client.HTTPConnection(HOST, timeout=5)
     try:
         conn.request("GET", "/status")
         if conn.getresponse().read(32) != b"ReelDrop":

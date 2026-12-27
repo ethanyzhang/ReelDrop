@@ -7,7 +7,7 @@
 <style>
 *{box-sizing:border-box}
 :root{--ink:#132c32;--muted:#576c70;--accent:#056553}
-body{margin:0;background:#f3f5f1;color:var(--ink);font:16px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;min-height:100svh}
+body{margin:0;background:#f3f5f1;color:var(--ink);font:16px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei UI",sans-serif;min-height:100svh}
 header,main{max-width:760px;width:calc(100% - 40px);margin:auto}
 header{display:flex;align-items:center;gap:10px;padding:32px 0;border-bottom:1px solid #d7e0da}
 header b{font-size:22px;letter-spacing:-.8px}
@@ -39,7 +39,7 @@ small{display:block;color:var(--muted);line-height:1.7;font-size:13px;margin-lef
 <main>
 <div class="kicker">本机运行</div>
 <h1>下载 Instagram 视频帖</h1>
-<p>粘贴公开帖子的链接，保存为可在 Mac 上播放的 MP4。</p>
+<p>粘贴公开帖子的链接，将视频保存为 MP4。</p>
 <form>
 <label for="url">帖子链接</label>
 <div class="row">
@@ -68,15 +68,15 @@ $('form').onsubmit=async event=>{
     a.download=response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1]||'Instagram.mp4'
     document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
     msg('已交给浏览器下载 · '+a.download+' · '+(file.size/1048576).toFixed(1)+' MB','ok')
-  }catch{msg('本地连接中断，请重新打开 ReelDrop.command 后再试。','error')}
+  }catch{msg('本地连接中断，请重新启动 ReelDrop 后再试。','error')}
   finally{busy(false)}
 }
 $('#exit').onclick=async()=>{
   try{
     const res=await post('/stop',{})
     if(!res.ok){msg(await res.text(),'error');return}
-    busy(true);$('.kicker').textContent='已停止';msg('可以关闭此页面。下次双击 ReelDrop.command 重新打开。')
-  }catch{msg('本地服务已断开，请重新打开 ReelDrop.command。','error')}
+    busy(true);$('.kicker').textContent='已停止';msg('可以关闭此页面。下次双击 ReelDrop 启动脚本即可重新打开。')
+  }catch{msg('本地服务已断开，请重新启动 ReelDrop。','error')}
 }
 </script>
 </html>
