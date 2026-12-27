@@ -50,3 +50,5 @@ On either platform, check formatting and lint with `uvx ruff format --check app.
 ## Publish a release
 
 Push a new version tag in the form `vMAJOR.MINOR.PATCH` on the intended commit. The [Release workflow](https://github.com/ethanyzhang/ReelDrop/actions/workflows/release.yml) builds one ZIP, checks its SHA-256 digest, and tests the extracted app on macOS and Windows. Both platforms must pass before the workflow publishes the ZIP and `SHA256SUMS` to [GitHub Releases](https://github.com/ethanyzhang/ReelDrop/releases).
+
+To publish an existing version tag that has no release yet, open the Release workflow, select **Run workflow** on `main`, and enter the tag. The same checks apply. The release job verifies that the tag still points to the commit used for the ZIP.

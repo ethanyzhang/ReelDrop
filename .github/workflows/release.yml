@@ -2,7 +2,18 @@ name: Release
 
 on:
   push:
-    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to publish (vMAJOR.MINOR.PATCH)
+        type: string
+        required: true
+
+concurrency: release-${{ inputs.tag || github.ref_name }}
+
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 permissions:
   contents: read
@@ -11,12 +22,20 @@ jobs:
   package:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      commit: ${{ steps.archive.outputs.commit }}
     steps:
+      - name: Require a version tag
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: refs/tags/${{ env.RELEASE_TAG }}
       - name: Package the tagged files
+        id: archive
         run: |
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           git archive --format=zip --prefix=ReelDrop/ -o ReelDrop-Mac-Windows.zip HEAD -- \
             ReelDrop.command ReelDrop.cmd app.py index.html requirements.txt README.md test_app.py
           sha256sum ReelDrop-Mac-Windows.zip > SHA256SUMS
@@ -50,7 +69,7 @@ jobs:
         run: uv run --no-project --python 3.13 .github/check_release.py
 
   publish:
-    needs: test
+    needs: [package, test]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -61,11 +80,13 @@ jobs:
           name: bundle
       - name: Publish the tested archive
         env:
+          ARCHIVE_COMMIT: ${{ needs.package.outputs.commit }}
           GH_TOKEN: ${{ github.token }}
         run: |
           sha256sum -c SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" ReelDrop-Mac-Windows.zip SHA256SUMS \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --title "ReelDrop $GITHUB_REF_NAME" \
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$RELEASE_TAG" --jq .sha)" = "$ARCHIVE_COMMIT"
+          gh release create "$RELEASE_TAG" ReelDrop-Mac-Windows.zip SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "ReelDrop $RELEASE_TAG" \
             --notes-file - <<'NOTES'
           Download **ReelDrop-Mac-Windows.zip** below and extract the entire folder.
           Install [uv](https://docs.astral.sh/uv/getting-started/installation/) once.
