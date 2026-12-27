@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReelDrop · Instagram 视频帖下载</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{--ink:#132c32;--muted:#576c70;--accent:#056553}
+body{margin:0;background:#f3f5f1;color:var(--ink);font:16px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;min-height:100svh}
+header,main{max-width:760px;width:calc(100% - 40px);margin:auto}
+header{display:flex;align-items:center;gap:10px;padding:32px 0;border-bottom:1px solid #d7e0da}
+header b{font-size:22px;letter-spacing:-.8px}
+header svg{width:34px}
+button{cursor:pointer;font:inherit;border:none;background:none;color:inherit}
+button:disabled{opacity:.5;cursor:default}
+#exit{margin-left:auto;color:var(--muted);padding:9px 0 9px 15px;font-size:14px}
+main{padding:clamp(54px,12vh,150px) 0 46px}
+.kicker{display:flex;align-items:center;color:var(--accent);font-size:13px;letter-spacing:2px;font-weight:650}
+.kicker:before{content:'';height:8px;width:8px;background:#10916f;border-radius:50%;margin-right:9px}
+h1{font-size:clamp(30px,5.3vw,46px);font-weight:700;line-height:1.26;margin:16px 0 12px;letter-spacing:-1px}
+p{color:var(--muted);line-height:1.7;margin:0}
+form{background:white;margin:34px 0 18px;border-radius:22px;padding:26px;border:1px solid #dce3dd;box-shadow:0 10px 30px #1d433409}
+label{display:block;font-weight:600;font-size:15px;margin-bottom:12px}
+.row{display:flex;gap:12px}
+input{flex:1;min-width:0;padding:17px 15px;border:1px solid #bacbc4;color:var(--ink);background:#fbfcfa;border-radius:12px;font:inherit}
+input:focus{outline:3px solid #a8dcca;outline-offset:1px}
+#go{color:white;font-weight:600;background:var(--accent);border-radius:12px;padding:16px 23px;display:flex;gap:8px;align-items:center;justify-content:center}
+#go:hover:not(:disabled){background:#044f43}
+#go svg{width:20px}
+#msg{font-size:14px;margin-top:18px;overflow-wrap:anywhere}
+#msg.error{color:#a12f20}#msg.ok{color:var(--accent)}
+#msg.busy:before{content:'';display:inline-block;border:2px solid #a0c9b9;border-top-color:var(--accent);width:11px;height:11px;border-radius:50%;animation:spin 1s infinite linear;vertical-align:-2px;margin-right:8px}
+@keyframes spin{to{transform:rotate(360deg)}}
+small{display:block;color:var(--muted);line-height:1.7;font-size:13px;margin-left:4px}
+@media(max-width:600px){.row{flex-direction:column}form{padding:18px}header{padding:22px 0}input{width:100%}}
+</style>
+<header><svg viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#056553"/><path d="M11 9h4v14h-4zm8 0 10 7-10 7zM10 26h18v2H10z" fill="#cef7a6"/></svg><b>ReelDrop</b><button id="exit">退出服务</button></header>
+<main>
+<div class="kicker">本机运行</div>
+<h1>下载 Instagram 视频帖</h1>
+<p>粘贴公开帖子的链接，保存为可在 Mac 上播放的 MP4。</p>
+<form>
+<label for="url">帖子链接</label>
+<div class="row">
+<input id="url" type="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="https://www.instagram.com/p/…" required>
+<button id="go"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span>下载 MP4</span></button>
+</div>
+<p id="msg" role="status" aria-live="polite">只支持 /p/ 视频帖。多视频帖取第一段，文件上限 512 MB。</p>
+</form>
+<small>无需登录，仅保存你有权下载的内容。下载完成后可在浏览器的下载列表中查看。</small>
+</main>
+<script>
+const $=s=>document.querySelector(s),msg=(text,cls='')=>{$('#msg').textContent=text;$('#msg').className=cls}
+const post=(path,data)=>fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+function busy(value){for(const el of document.querySelectorAll('button,input'))el.disabled=value}
+$('form').onsubmit=async event=>{
+  event.preventDefault()
+  const url=$('#url').value.trim()
+  busy(true);msg('正在获取视频并合成 MP4，请保持页面打开…','busy')
+  try{
+    const response=await post('/download',{url})
+    if(!response.ok){msg(await response.text(),'error');return}
+    const file=await response.blob()
+    if(!file.size||file.type!=='video/mp4'){msg('未收到完整视频，请稍后重试。','error');return}
+    const a=document.createElement('a')
+    a.href=URL.createObjectURL(file)
+    a.download=response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1]||'Instagram.mp4'
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+    msg('已交给浏览器下载 · '+a.download+' · '+(file.size/1048576).toFixed(1)+' MB','ok')
+  }catch{msg('本地连接中断，请重新打开 ReelDrop.command 后再试。','error')}
+  finally{busy(false)}
+}
+$('#exit').onclick=async()=>{
+  try{
+    const res=await post('/stop',{})
+    if(!res.ok){msg(await res.text(),'error');return}
+    busy(true);$('.kicker').textContent='已停止';msg('可以关闭此页面。下次双击 ReelDrop.command 重新打开。')
+  }catch{msg('本地服务已断开，请重新打开 ReelDrop.command。','error')}
+}
+</script>
+</html>
